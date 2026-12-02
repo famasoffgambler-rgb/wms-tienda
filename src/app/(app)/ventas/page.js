@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react';
 import { Search, Lock } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { normalizeScan } from '@/lib/scan';
 
 const sb = createClient();
 const REASONS = [
@@ -31,7 +32,7 @@ export default function Ventas() {
   const say = (t, k = 'info') => { setMsg({ t, k }); if (k !== 'info') beep(k === 'ok'); };
 
   async function search(q) {
-    const v = q.trim(); if (!v) return;
+    const v = normalizeScan(q); if (!v) return;
     last.current = v;
     const { data, error } = await sb.rpc('find_stock', { p_q: v, p_limit: 40 });
     if (error) return say(error.message, 'err');

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Lock, ScanLine, Plus, Minus, Trash2, ClipboardCheck, PackagePlus, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { normalizeScan } from '@/lib/scan';
 
 const sb = createClient();
 const SHELF_RE = /^(PB|P1|P2)-B(0[1-9]|1[0-3])-R(\d{2})-([A-H])$/;
@@ -118,9 +119,9 @@ export default function Bodega() {
     setFound({ sku: v, description: rows[0].description, rows: rows.filter((r) => r.warehouse_id) });
     say(`${v} · ${rows[0].description}`, 'ok');
   }
-  async function addToDraft(v) {
+  async function addToDraft(v, original = v) {
     const { data: p } = await sb.from('products').select('sku,description').eq('sku', v).maybeSingle();
-    if (!p) return say(`SKU ${v} no existe en el catálogo. Pídele al administrador que lo cargue.`, 'err');
+    if (!p) return say(`SKU ${v}${original !== v ? ` (etiqueta ${original})` : ''} no existe en el catálogo. Si es el código de la marca, escanea la etiqueta del Palacio (empieza con 200).`, 'err');
     if (!opKey.current) opKey.current = crypto.randomUUID();
     setDraft((d) => d.some((x) => x.sku === p.sku) ? d.map((x) => x.sku === p.sku ? { ...x, qty: x.qty + 1 } : x) : [...d, { sku: p.sku, desc: p.description, qty: 1 }]);
     setDiffs(null); say(`+1 ${p.sku} · ${p.description}`, 'ok');
@@ -132,8 +133,9 @@ export default function Bodega() {
     if (m) return goTo(m[1], Number(m[2]), Number(m[3]), m[4], up);
     m = up.match(RACK_RE);
     if (m) return goTo(m[1], Number(m[2]), Number(m[3]), null, up);
-    if (selRef.current && canEdit && (modeRef.current === 'alta' || modeRef.current === 'reconteo')) return addToDraft(v);
-    return lookup(v);
+    const sku = normalizeScan(v);
+    if (selRef.current && canEdit && (modeRef.current === 'alta' || modeRef.current === 'reconteo')) return addToDraft(sku, v);
+    return lookup(sku);
   }
 
   async function run(fn, okText) {
